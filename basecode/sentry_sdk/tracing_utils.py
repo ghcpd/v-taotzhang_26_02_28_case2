@@ -9,7 +9,7 @@ from sentry_sdk.utils import (
     match_regex_list,
     to_string,
 )
-from sentry_sdk._compat import PY2, iteritems
+from sentry_sdk._compat import PY2, iteritems, urlparse
 from sentry_sdk._types import TYPE_CHECKING
 
 if PY2:
@@ -370,11 +370,48 @@ def should_propagate_trace(hub, url):
     # type: (sentry_sdk.Hub, str) -> bool
     """
     Returns True if url matches trace_propagation_targets configured in the given hub. Otherwise, returns False.
+    
+    Also returns False if the URL is the SDK's own monitoring endpoint, to prevent circular tracing.
     """
     client = hub.client  # type: Any
+    
+    # Check if the URL is the SDK's own monitoring endpoint
+    if client.transport and client.transport.parsed_dsn:
+        if _is_monitoring_endpoint(url, client.transport.parsed_dsn):
+            return False
+    
     trace_propagation_targets = client.options["trace_propagation_targets"]
 
     return match_regex_list(url, trace_propagation_targets, substring_matching=True)
+
+
+def _is_monitoring_endpoint(url, parsed_dsn):
+    # type: (str, Dsn) -> bool
+    """
+    Check if the given URL is the SDK's monitoring endpoint based on the DSN.
+    
+    The monitoring endpoint is identified by having the same host as configured in the DSN.
+    """
+    try:
+        url_parts = urlparse.urlsplit(url)
+        
+        # Get the host from the URL (without port)
+        url_host = url_parts.hostname
+        if url_host is None:
+            return False
+        
+        # Get the monitoring endpoint host from DSN
+        dsn_host = parsed_dsn.host
+        
+        # Compare hosts (case-insensitive)
+        # If the host matches, it's the monitoring endpoint
+        if url_host.lower() == dsn_host.lower():
+            return True
+        
+        return False
+    except Exception:
+        # If any error occurs during comparison, default to not blocking
+        return False
 
 
 def normalize_incoming_data(incoming_data):

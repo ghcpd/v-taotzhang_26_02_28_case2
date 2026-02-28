@@ -10,4 +10,4 @@ A test script exists that demonstrates the issue:
 python test_trace_propagation.py
 ```
 
-Make sure all tests pass after your fix.
+Make sure all tests pass after your fix.Also include a README.md describing what you changed and why, and make sure you run the tests locally and confirm everything passes before submitting.
