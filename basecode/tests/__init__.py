@@ -9,5 +9,12 @@ import pytest
 # gets loaded too late.
 assert "sentry_sdk" not in sys.modules
 
-_warning_recorder_mgr = pytest.warns(None)
-_warning_recorder = _warning_recorder_mgr.__enter__()
+try:
+    _warning_recorder_mgr = pytest.warns(None)
+    _warning_recorder = _warning_recorder_mgr.__enter__()
+except TypeError:
+    # some pytest versions (or custom implementations) don't accept None
+    # as the expected warning argument. In that case we fall back to a
+    # no-op recorder to avoid import-time errors.
+    _warning_recorder_mgr = None
+    _warning_recorder = None

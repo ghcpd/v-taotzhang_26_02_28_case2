@@ -8,6 +8,7 @@ from sentry_sdk import Hub, start_span, start_transaction, set_measurement
 from sentry_sdk.consts import MATCH_ALL
 from sentry_sdk.tracing import Span, Transaction
 from sentry_sdk.tracing_utils import should_propagate_trace
+from sentry_sdk.utils import Dsn
 
 try:
     from unittest import mock  # python 3.3 and above
@@ -307,3 +308,34 @@ def test_should_propagate_trace(
     hub.client.options = {"trace_propagation_targets": trace_propagation_targets}
 
     assert should_propagate_trace(hub, url) == expected_propagation_decision
+
+
+def test_should_not_propagate_to_own_monitoring_endpoint():
+    """The SDK should never attach tracing headers to requests it makes to its
+    own monitoring server.
+
+    We simulate a hub configured with a DSN and ensure URLs whose hostname
+    matches the DSN are excluded from propagation, even if the
+    ``trace_propagation_targets`` setting would normally allow them.  The
+    check is purely based on hostname so scheme/port mismatches are ignored.
+    """
+    hub = MagicMock()
+    hub.client = MagicMock()
+    hub.client.options = {
+        "trace_propagation_targets": [MATCH_ALL],
+        "dsn": "https://key@monitor.ingest.example.io/12345",
+    }
+    hub.client.transport = MagicMock()
+    hub.client.transport.parsed_dsn = Dsn(hub.client.options["dsn"])
+
+    # a normal external url should still propagate
+    assert should_propagate_trace(hub, "https://api.example.com/users")
+
+    # various forms of the monitoring endpoint should *not* propagate
+    assert not should_propagate_trace(
+        hub, "https://monitor.ingest.example.io/api/12345/store/"
+    )
+    assert not should_propagate_trace(hub, "http://monitor.ingest.example.io/12345")
+
+    # different subdomains are allowed
+    assert should_propagate_trace(hub, "https://other.ingest.example.io/12345")
