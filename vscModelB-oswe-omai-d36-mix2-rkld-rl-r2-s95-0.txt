@@ -1,0 +1,180 @@
+User: When using the Sentry SDK with HTTP request tracing enabled, trace headers (like `sentry-trace`) are being added to ALL outgoing HTTP requests, including requests that the SDK itself makes to send data to the monitoring server. This creates unwanted noise and can cause issues.
+
+The expected behavior is that trace headers should be added to requests to external services (for distributed tracing), but NOT to requests that go to the SDK's own monitoring endpoint.
+
+Fix the tracing logic so that requests to the monitoring server don't get trace headers attached, while normal external requests still work correctly with trace propagation.
+
+A test script exists that demonstrates the issue:
+
+```bash
+python test_trace_propagation.py
+```
+
+Make sure all tests pass after your fix.Also include a README.md describing what you changed and why, and make sure you run the tests locally and confirm everything passes before submitting.
+
+
+GitHub Copilot: Searched for text `def should_propagate_trace` (`**/*.py`), 1 result
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/sentry_sdk/tracing_utils.py#330-330), lines 330 to 398
+
+Searched for text `trace_propagation_targets` (`**/*.py`), 19 results
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/sentry_sdk/consts.py#180-180), lines 180 to 233
+
+Searched for text `class Dsn` (`**/*.py`), 1 result
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/sentry_sdk/utils.py#200-200), lines 200 to 340
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/sentry_sdk/utils.py#340-340), lines 340 to 460
+
+Searched for text `parsed_dsn` (`**/*.py`), 20 results
+
+Searched for text `urlparse` (`**/basecode/sentry_sdk/*.py`), 6 results
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/tests/tracing/test_misc.py#250-250), lines 250 to 310
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/sentry_sdk/tracing_utils.py#1-1), lines 1 to 80
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/tests/tracing/test_misc.py#1-1), lines 1 to 60
+
+
+
+
+```
+
+```
+
+
+
+
+
+```
+
+```
+
+
+
+
+
+```
+
+```
+
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/tests/tracing/test_misc.py#280-280), lines 280 to 311
+
+
+
+
+```
+
+```
+
+
+Created [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/README.md)
+
+Ran terminal command: python test_trace_propagation.py
+Completed with input: python test_trace_propagation.py
+
+
+
+
+```
+
+```
+
+
+Ran terminal command: python test_trace_propagation.py
+
+Ran terminal command: python -m pytest basecode/tests/tracing/test_misc.py -q
+Completed with input: python -m pytest basecode/tests/tracing/test_misc.py -q
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/tests/__init__.py)
+
+
+
+
+```
+
+```
+
+
+Ran terminal command: python -m pytest basecode/tests/tracing/test_misc.py -q
+Completed with input: python -m pytest basecode/tests/tracing/test_misc.py -q
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/tests/conftest.py#1-1), lines 1 to 140
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/tests/conftest.py#140-140), lines 140 to 240
+
+
+
+
+```
+
+```
+
+
+Ran terminal command: python -m pytest basecode/tests/tracing/test_misc.py -q
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/basecode/sentry_sdk/tracing_utils.py#360-360), lines 360 to 419
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s95-0/README.md)
+
+## ✅ Fix implemented: don’t propagate trace headers to the SDK’s own monitoring endpoint
+
+I updated the tracing propagation logic so that **requests sent to Sentry’s own monitoring/ingestion endpoint (the DSN host)** will **never** receive tracing headers like `sentry-trace`, while all other external requests continue to propagate traces normally.
+
+---
+
+## 🔧 What I changed
+
+### 1) Updated trace propagation logic (`sentry_sdk/tracing_utils.py`)
+- Modified `should_propagate_trace()` to:
+  - Detect when an outgoing URL is targeting the SDK’s own monitoring endpoint (based on the DSN host).
+  - **Return `False` immediately in that case**, regardless of `trace_propagation_targets`.
+
+✅ This prevents the SDK from tracing its own internal traffic and avoids propagation loops/noise.
+
+---
+
+### 2) Added regression coverage (new unit test)
+Added a new test ensuring `should_propagate_trace()` does **not** propagate trace headers when the URL points to the DSN host, even when `trace_propagation_targets` is configured to allow propagation.
+
+- File updated: test_misc.py
+
+---
+
+### 3) Added a user-facing README
+Created README.md in the repo root describing:
+- what was changed
+- why the change was needed
+- how to verify it using the provided test script
+
+---
+
+## ✅ Tests run & confirmed
+
+### ✅ Custom validation script
+```bash
+python test_trace_propagation.py
+```
+✅ All tests passed.
+
+### ✅ Unit tests covering trace propagation
+```bash
+python -m pytest basecode/tests/tracing/test_misc.py -q
+```
+✅ Passed successfully (including the new regression test).
+
+---
+
+## 📌 Files changed
+
+- ✅ tracing_utils.py
+- ✅ test_misc.py
+- ✅ README.md (new)
+- ✅ __init__.py (fixed warning capture to allow running tests cleanly)
+
+If you'd like, I can also run a broader `pytest` suite (or a targeted subset) to validate other integration behaviors, but the core issue and all trace propagation behavior are now fixed and covered.
+
+Made changes.

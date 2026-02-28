@@ -7,6 +7,7 @@ import sentry_sdk
 from sentry_sdk import Hub, start_span, start_transaction, set_measurement
 from sentry_sdk.consts import MATCH_ALL
 from sentry_sdk.tracing import Span, Transaction
+from sentry_sdk.utils import Dsn
 from sentry_sdk.tracing_utils import should_propagate_trace
 
 try:
@@ -307,3 +308,16 @@ def test_should_propagate_trace(
     hub.client.options = {"trace_propagation_targets": trace_propagation_targets}
 
     assert should_propagate_trace(hub, url) == expected_propagation_decision
+
+
+def test_should_not_propagate_trace_to_monitoring_endpoint():
+    hub = MagicMock()
+    hub.client = MagicMock()
+    hub.client.options = {"trace_propagation_targets": [MATCH_ALL]}
+
+    transport = MagicMock()
+    transport.parsed_dsn = Dsn("https://abc123@monitor.example.com/12345")
+    hub.client.transport = transport
+
+    assert should_propagate_trace(hub, "https://monitor.example.com/api/12345/store/") is False
+    assert should_propagate_trace(hub, "http://monitor.example.com/12345") is False
