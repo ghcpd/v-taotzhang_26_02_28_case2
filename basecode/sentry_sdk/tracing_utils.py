@@ -9,7 +9,7 @@ from sentry_sdk.utils import (
     match_regex_list,
     to_string,
 )
-from sentry_sdk._compat import PY2, iteritems
+from sentry_sdk._compat import PY2, iteritems, urlparse
 from sentry_sdk._types import TYPE_CHECKING
 
 if PY2:
@@ -368,10 +368,31 @@ class Baggage(object):
 
 def should_propagate_trace(hub, url):
     # type: (sentry_sdk.Hub, str) -> bool
-    """
-    Returns True if url matches trace_propagation_targets configured in the given hub. Otherwise, returns False.
+    """Returns True if url matches trace_propagation_targets configured in the given hub.
+
+    Trace headers must never be propagated to the SDK's own monitoring/ingestion
+    endpoints (the DSN/transport backend). This prevents tracing the SDK's own
+    internal traffic.
     """
     client = hub.client  # type: Any
+
+    # If this URL points to the SDK's own monitoring endpoint, we should never
+    # propagate tracing headers (regardless of user-configured targets).
+    transport = getattr(client, "transport", None)
+    parsed_dsn = getattr(transport, "parsed_dsn", None)
+    if parsed_dsn is not None:
+        try:
+            parsed_url = urlparse.urlsplit(url)
+        except Exception:
+            parsed_url = None
+
+        if parsed_url is not None and parsed_url.hostname:
+            # Ignore the scheme/port when comparing to the DSN host.
+            # The SDK should never propagate traces to its own ingest endpoint
+            # regardless of whether the request uses http vs https.
+            if parsed_url.hostname == parsed_dsn.host:
+                return False
+
     trace_propagation_targets = client.options["trace_propagation_targets"]
 
     return match_regex_list(url, trace_propagation_targets, substring_matching=True)

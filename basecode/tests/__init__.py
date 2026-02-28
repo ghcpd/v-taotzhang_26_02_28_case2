@@ -1,5 +1,6 @@
 import sys
 
+import warnings
 import pytest
 
 # This is used in _capture_internal_warnings. We need to run this at import
@@ -9,5 +10,6 @@ import pytest
 # gets loaded too late.
 assert "sentry_sdk" not in sys.modules
 
-_warning_recorder_mgr = pytest.warns(None)
+_warning_recorder_mgr = warnings.catch_warnings(record=True)
 _warning_recorder = _warning_recorder_mgr.__enter__()
+warnings.simplefilter("always")
