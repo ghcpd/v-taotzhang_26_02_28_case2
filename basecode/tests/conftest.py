@@ -85,8 +85,15 @@ def internal_exceptions(request, monkeypatch):
 def _capture_internal_warnings():
     yield
 
-    _warning_recorder_mgr.__exit__(None, None, None)
+    # our earlier import guard in tests/__init__.py may have set the manager
+    # to None when pytest.warns(None) wasn't supported.  Don't try to exit a
+    # non-existent context manager.
+    if _warning_recorder_mgr is not None:
+        _warning_recorder_mgr.__exit__(None, None, None)
     recorder = _warning_recorder
+
+    if recorder is None:  # pragma: no cover - defensive
+        return
 
     for warning in recorder:
         try:

@@ -19,6 +19,13 @@ else:
     from collections.abc import Mapping
     from urllib.parse import quote, unquote
 
+# urlsplit is needed for parsing URLs when deciding whether to propagate
+# tracing headers.  Use the Python 2/3 compatible import pattern.
+try:
+    from urllib.parse import urlsplit
+except ImportError:  # pragma: no cover - PY2 compatibility
+    from urlparse import urlsplit  # type: ignore
+
 if TYPE_CHECKING:
     import typing
 
@@ -369,11 +376,53 @@ class Baggage(object):
 def should_propagate_trace(hub, url):
     # type: (sentry_sdk.Hub, str) -> bool
     """
-    Returns True if url matches trace_propagation_targets configured in the given hub. Otherwise, returns False.
-    """
-    client = hub.client  # type: Any
-    trace_propagation_targets = client.options["trace_propagation_targets"]
+    Returns True if url matches trace_propagation_targets configured in the given
+    hub *and* the URL does not point to the SDK's own monitoring endpoint.
 
+    Historically we always relied solely on the user-configurable
+    ``trace_propagation_targets`` setting. Unfortunately this meant that when
+    the SDK sent data to its configured DSN endpoint it would happily attach
+    tracing headers to those internal requests as well. That resulted in
+    circular traces and noise. We now implicitly disable propagation for any
+    URL whose hostname matches the configured DSN host, regardless of
+    ``trace_propagation_targets``.
+    """
+    client = getattr(hub, "client", None)  # type: Any
+
+    # If we don't have a client, nothing to propagate.
+    if client is None:
+        return False
+
+    # First, check whether the URL points at the SDK's own monitoring server.
+    # We compare the hostname only; scheme/port differences should not matter
+    # because the DSN may be https while internal uploads sometimes use http
+    # (and vice‑versa).
+    parsed_dsn = None
+    transport = getattr(client, "transport", None)
+    if transport is not None:
+        parsed_dsn = getattr(transport, "parsed_dsn", None)
+    if parsed_dsn is None:
+        # Fall back to the raw option. The Dsn constructor will raise if the
+        # value is invalid, so we guard against that.
+        try:
+            dsn_value = client.options.get("dsn")
+            if dsn_value:
+                parsed_dsn = Dsn(dsn_value)
+        except Exception:
+            parsed_dsn = None
+
+    if parsed_dsn is not None:
+        try:
+            spl = urlsplit(url)
+            # hostname is already lower‑cased by urlsplit
+            if spl.hostname == parsed_dsn.host:
+                return False
+        except Exception:
+            # if URL parsing fails for whatever reason, fall through to the
+            # regex check rather than crashing the caller.
+            pass
+
+    trace_propagation_targets = client.options.get("trace_propagation_targets")
     return match_regex_list(url, trace_propagation_targets, substring_matching=True)
 
 
