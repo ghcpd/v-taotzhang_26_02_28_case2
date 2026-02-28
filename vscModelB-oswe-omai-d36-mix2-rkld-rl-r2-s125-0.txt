@@ -1,0 +1,95 @@
+User: When using the Sentry SDK with HTTP request tracing enabled, trace headers (like `sentry-trace`) are being added to ALL outgoing HTTP requests, including requests that the SDK itself makes to send data to the monitoring server. This creates unwanted noise and can cause issues.
+
+The expected behavior is that trace headers should be added to requests to external services (for distributed tracing), but NOT to requests that go to the SDK's own monitoring endpoint.
+
+Fix the tracing logic so that requests to the monitoring server don't get trace headers attached, while normal external requests still work correctly with trace propagation.
+
+A test script exists that demonstrates the issue:
+
+```bash
+python test_trace_propagation.py
+```
+
+Make sure all tests pass after your fix.Also include a README.md describing what you changed and why, and make sure you run the tests locally and confirm everything passes before submitting.
+
+
+GitHub Copilot: Searched for text `def should_propagate_trace` (`**/*.py`), 1 result
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s125-0/basecode/sentry_sdk/tracing_utils.py#340-340), lines 340 to 398
+
+Searched for text `class Dsn` (`**/*.py`), 1 result
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s125-0/basecode/sentry_sdk/utils.py#226-226), lines 226 to 340
+
+Searched for text `parsed_dsn` (`**/*.py`), 20 results
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s125-0/basecode/sentry_sdk/transport.py#410-410), lines 410 to 460
+
+Searched for text `trace_propagation_targets` (`**/*.py`), 19 results
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s125-0/basecode/sentry_sdk/consts.py#180-180), lines 180 to 230
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s125-0/basecode/sentry_sdk/tracing_utils.py#1-1), lines 1 to 60
+
+Searched for text `urlsplit` (`**/basecode/sentry_sdk/tracing_utils.py`), no results
+
+Searched for text `urlparse` (`**/basecode/sentry_sdk/utils.py`), 4 results
+
+Read [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s125-0/basecode/sentry_sdk/utils.py#1-1), lines 1 to 70
+
+
+
+
+```
+
+```
+
+
+
+
+
+```
+
+```
+
+
+Created [](file:///c%3A/Users/v-taotzhang/26_02_28_case2/Bugbash_workflow/vscModelB-oswe-omai-d36-mix2-rkld-rl-r2-s125-0/README.md)
+
+Ran terminal command: python test_trace_propagation.py
+
+## ✅ Fix Implemented: Prevent trace headers from being sent to the SDK’s own monitoring endpoint
+
+### ✅ What I changed
+- Updated tracing_utils.py:
+  - Added a helper `_is_monitoring_endpoint(hub, url)` that detects whether a URL points to the SDK’s own monitoring server (based on the configured DSN host/port).
+  - Updated `should_propagate_trace()` to return **False** immediately for monitoring endpoints, before applying normal `trace_propagation_targets` logic.
+- Added a new top-level README.md documenting what was changed and why.
+
+---
+
+## ✅ Why this fixes the issue
+Previously, `should_propagate_trace()` only applied `trace_propagation_targets`, which by default matches everything. That caused SDK requests (sending events to the monitoring server) to also get `sentry-trace` headers.
+
+The new behavior ensures:
+- ✅ **SDK monitoring requests never receive trace headers**
+- ✅ **External service requests still follow normal trace propagation rules**
+
+---
+
+## ✅ Test Results
+Ran:
+
+```bash
+python test_trace_propagation.py
+```
+
+Result: **All tests passed successfully**  
+✅ Trace headers blocked for monitoring endpoint  
+✅ Trace headers allowed for external services  
+✅ Various URL formats handled correctly  
+
+---
+
+If you'd like, I can also run the full pytest suite to confirm there are no regressions elsewhere.
+
+Made changes.

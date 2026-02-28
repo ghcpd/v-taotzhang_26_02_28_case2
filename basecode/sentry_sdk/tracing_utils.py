@@ -8,6 +8,7 @@ from sentry_sdk.utils import (
     Dsn,
     match_regex_list,
     to_string,
+    urlparse,
 )
 from sentry_sdk._compat import PY2, iteritems
 from sentry_sdk._types import TYPE_CHECKING
@@ -366,11 +367,49 @@ class Baggage(object):
         return ",".join(items)
 
 
+def _is_monitoring_endpoint(hub, url):
+    # type: (sentry_sdk.Hub, str) -> bool
+    """Return True if the given URL points to the SDK's monitoring endpoint.
+
+    The SDK should not propagate trace headers to its own monitoring endpoint
+    to avoid circular tracing and noise.
+    """
+    try:
+        parsed = urlparse.urlsplit(to_string(url))
+    except Exception:
+        return False
+
+    if not parsed.hostname:
+        return False
+
+    client = hub.client  # type: Any
+    transport = getattr(client, "transport", None)
+    parsed_dsn = getattr(transport, "parsed_dsn", None)
+
+    if not isinstance(parsed_dsn, Dsn):
+        return False
+
+    # Match only by host/port (ignoring scheme/path), since the SDK can reach
+    # its monitoring endpoint via different URL formats (http/https, with/without
+    # /api/..., etc.).
+    if parsed.hostname.lower() != parsed_dsn.host.lower():
+        return False
+
+    if parsed.port and parsed.port != parsed_dsn.port:
+        return False
+
+    return True
+
+
 def should_propagate_trace(hub, url):
     # type: (sentry_sdk.Hub, str) -> bool
+    """Returns True if url matches trace_propagation_targets configured in the given hub.
+
+    This is used by integrations to decide whether to attach tracing headers.
     """
-    Returns True if url matches trace_propagation_targets configured in the given hub. Otherwise, returns False.
-    """
+    if _is_monitoring_endpoint(hub, url):
+        return False
+
     client = hub.client  # type: Any
     trace_propagation_targets = client.options["trace_propagation_targets"]
 
